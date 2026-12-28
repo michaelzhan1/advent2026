@@ -69,7 +69,37 @@ def part1(lines):
 
 
 def part2(lines):
-    pass
+    tokens = parse(lines[0])
+    
+    res = set()
+    stack = []
+
+    stack.append(0)
+    res.add(0)
+
+    while stack:
+        cur = stack.pop()
+
+        for tok in tokens:
+            match tok[0]:
+                case Token.BKSP:
+                    nxt = cur // 10
+                case Token.OCT:
+                    nxt = int(oct(cur)[2:])
+                case Token.CHANGE:
+                    nxt = digit_swap(cur, tok[1], tok[2])
+                case Token.DIV:
+                    nxt = cur // tok[1]
+                case Token.MULT:
+                    nxt = cur * tok[1]
+                case Token.INT:
+                    nxt = cur * 10 + tok[1]
+
+            if nxt not in res and nxt <= 9999:
+                res.add(nxt)
+                stack.append(nxt)
+
+    print(sum(res))
 
 
 def main():
