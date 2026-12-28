@@ -2,59 +2,40 @@ from utils import read_lines
 
 COLORS = "roygbv"
 
+def shortest_pattern(s):
+    n = len(s)
 
-def check(s, pattern):
-    n = len(pattern)
+    for p in range(1, n + 1):
+        pattern = [None] * p
 
-    if n == 0:
-        return False
+        for i, c in enumerate(s):
+            if c == '?':
+                continue
 
-    for i in range(len(s)):
-        if s[i] != '?' and s[i] != pattern[i%n]:
-            return False
-    return True
+            j = i % p
 
+            if pattern[j] is not None and pattern[j] != c:
+                break
 
-def find_seed(s):
-    idxs = {}
-    for i, c in enumerate(s):
-        if c == '?':
-            continue
-        if c not in idxs:
-            idxs[c] = []
-        idxs[c].append(i)
-
-    def dfs(cur):
-        if check(s, cur):
-            return cur, len(cur)
-
-        i = len(cur)
-        if s[i] != '?':
-            return dfs(cur + s[i])
+            pattern[j] = c
         else:
-            best = ''
-            best_len = float('inf')
-            for c in COLORS:
-                tmp, tmp_len = dfs(cur + c)
-                if tmp_len < best_len:
-                    best_len = tmp_len
-                    best = tmp
-            return best, best_len
+            return ''.join(c if c is not None else 'r'
+                           for c in pattern)
 
-    best, _ = dfs('')
-    return best
+    return s
     
 
 def part1(lines):
     res = 0
     for line in lines:
-        res += len(find_seed(line))
+        res += len(shortest_pattern(line))
     print(res)
 
 
-
 def part2(lines):
-    pass
+    s = ''.join(lines)
+    res = len(shortest_pattern(s))
+    print(res)
 
 
 def main():
