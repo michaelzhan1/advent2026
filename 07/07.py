@@ -1,3 +1,4 @@
+from collections import defaultdict
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -12,6 +13,7 @@ class PointType(Enum):
     KNOWN = "known"
     RELATIVE = "relative"
     BETWEEN = "between"
+    EDGE = "EDGE"
 
 
 @dataclass(kw_only=True)
@@ -39,7 +41,14 @@ class BetweenPoint(_BasePoint):
     between: tuple[str, str]
 
 
-Point = KnownPoint | RelativePoint | BetweenPoint
+@dataclass(kw_only=True)
+class BetweenPointEdge(_BasePoint):
+    type: PointType = field(default=PointType.EDGE, init=False)
+    middle: str
+    far: str
+
+
+Point = KnownPoint | RelativePoint | BetweenPoint | BetweenPointEdge
 
 
 @dataclass
@@ -121,9 +130,110 @@ def part1(lines: list[str]) -> None:
     res = knowns["SHOVEL"].coords
     print(f"{res[0]},{res[1]}")
 
+def parse2(lines: list[str]) -> list[Point]:
+    res: list[Point] = []
+    for line in lines:
+        tokens = line.split()
+        if "between" in line:
+            res.append(BetweenPoint(id=tokens[0], between=(tokens[-1], tokens[-3])))
+            res.append(
+                BetweenPointEdge(
+                    id=tokens[-1],
+                    middle=tokens[0],
+                    far=tokens[-3],
+                )
+            )
+            res.append(
+                BetweenPointEdge(
+                    id=tokens[-3],
+                    middle=tokens[0],
+                    far=tokens[-1],
+                )
+            )
+        elif "from" in line:
+            offset_toks = list(map(int, tokens[2].split(",")))
+            res.append(
+                RelativePoint(
+                    id=tokens[0],
+                    relative_to=tokens[-1],
+                    offset=(offset_toks[0], offset_toks[1]),
+                )
+            )
+            res.append(
+                RelativePoint(
+                    id=tokens[-1],
+                    relative_to=tokens[0],
+                    offset=(-offset_toks[0], -offset_toks[1]),
+                )
+            )
+        else:
+            loc_toks = list(map(int, tokens[-1].split(",")))
+            res.append(KnownPoint(id=tokens[0], coords=(loc_toks[0], loc_toks[1])))
+    return res
 
-def part2(lines):
-    pass
+
+def part2(lines: list[str]) -> None:
+    # parse into point types
+    knowns: dict[str, KnownPoint] = {}
+    relatives: dict[tuple[str, str], RelativePoint] = {}
+    triangles: dict[tuple[str, str], list[str]] = defaultdict(list)
+    points: dict[str, list[Point]] = defaultdict(list)
+    for p in parse2(lines):
+        points[p.id].append(p)
+        match p:
+            case KnownPoint():
+                knowns[p.id] = p
+            case RelativePoint(relative_to=other):
+                relatives[(p.id, other.id)] = p
+            case BetweenPoint(between=(x, y)):
+                [a, b, c] = sorted([p.id, x, y])
+                triangles[(a, b)].append(c)
+                triangles[(a, c)].append(b)
+                triangles[(b, c)].append(a)
+
+    # build a directed graph for a dependency matrix
+    graph_set: dict[str, set[str]] = defaultdict(set)
+    for id, pointlist in points.items():
+        for point in pointlist:
+            match point:
+                case RelativePoint(relative_to=dep):
+                    graph_set[id].add(dep)
+                    graph_set[dep].add(id)
+                case BetweenPoint(between=(a, b)) | BetweenPointEdge(middle=a, far=b):
+                    graph_set[a].add(id)
+                    graph_set[b].add(id)
+
+    graph: dict[str, list[str]] = {}
+    for a, bset in graph_set.items():
+        graph[a] = list(bset)
+
+    stack: list[StackItem] = [StackItem(id, 0) for id in knowns]
+    while stack:
+        cur = stack[-1]
+
+        if cur.i < len(graph[cur.node]):
+            nxt = graph[cur.node][cur.i]
+            if nxt not in knowns:
+                # try and resolve nxt as soon as possible
+                for point in points[nxt]:
+                    match point:
+                        case RelativePoint(relative_to=a):
+                            if a == cur.node:
+                                x = point.offset[0] + knowns[cur.node].coords[0]
+                                y = point.offset[1] + knowns[cur.node].coords[1]
+                                knowns[nxt] == 
+
+                stack.append(StackItem(nxt, 0))
+            cur.i += 1
+            continue
+
+        stack.pop()
+
+    if "H" not in knowns: # TODO: move this back to 'X' on the actual run
+        print("gg")
+    else:
+        res = knowns["X"].coords
+        print(f"{res[0]},{res[1]}")
 
 
 def main():
